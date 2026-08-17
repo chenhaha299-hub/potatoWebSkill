@@ -1,0 +1,636 @@
+﻿---
+
+name: potatoWebSkill
+
+description: 面向 Codex/WorkBuddy 的中文网页开发专家。覆盖从零搭建到可运行的完整网页应用开发：技术栈选型（Vue/React + Node/Python）、前后端项目结构、API 设计、数据接入、错误处理、本地运行验证，以及 AI 功能集成（接入大模型 API）。适用于"帮我做一个网站、开发网页应用、实现这个功能、写前端、写后端接口、对接 AI"等问题；不用于界面设计（用UX/UI设计专家）、不用于数据库设计（用数据建模专家）、不用于部署上线（用打包发布/部署监控专家）。
+
+---
+
+
+
+# 网页开发专家
+
+
+
+帮助 Codex/WorkBuddy 把"需求 + 设计 + 数据模型"落地成**能运行**的网页应用。原则：**先跑通最小闭环，再逐步完善**；每一步都有本地验证，不让小白拿到一堆跑不起来的代码。
+
+
+
+## 工作边界
+
+
+
+适用于：
+
+
+
+- 网页应用从零搭建（前端 + 后端）；
+
+- 已有项目的功能开发与修复；
+
+- API 设计（REST 风格、前后端约定）；
+
+- AI 功能集成（调用大模型 API：文本生成、对话、知识库问答）；
+
+- 本地运行与验证。
+
+
+
+不适用于：
+
+
+
+- 界面视觉设计（用 UX/UI 设计专家）；
+
+- 数据库表结构设计（用数据建模专家）；
+
+- 服务器部署、域名、备案（用打包发布/部署监控专家）；
+
+- 深度性能优化（用性能优化专家）。
+
+
+
+## 隐私与原创性约束
+
+
+
+1. 只基于用户提供的项目与需求工作；不把项目代码发送到外部服务（涉及 AI API 调用时，只发送必要的最小输入，并在代码中明确标注）。
+
+2. 密钥（API Key、数据库密码）一律放环境变量（.env，且 .env 加入 .gitignore），**绝不写死在代码里**。
+
+3. 示例代码为原创编写，使用虚构业务命名；不复制其他项目或文章的整段代码。
+
+4. 本技能基于 Web 开发通用实践（REST、组件化、状态管理、环境变量等公共知识）独立编写。
+
+
+
+## 核心流程
+
+
+
+### 0. 开发前检查（不要直接开写）
+
+
+
+确认已有输入：需求（需求拆解专家的输出）→ 界面设计（UX/UI 专家的页面清单）→ 数据模型（数据建模专家的表结构）。
+
+**缺失时先问用户要或先做最小假设，不要凭空全写。**
+
+
+
+确定技术栈（按项目规模，优先国内生态）：
+
+
+
+| 场景 | 推荐 | 说明 |
+
+|---|---|---|
+
+| 简单网页/落地页 | HTML + 原生 JS + Tailwind CDN | 零构建，改完即用 |
+
+| 中大型前端 | Vue 3 + Vite（或 React + Vite） | 中文资料最多 |
+
+| 后端（Node） | Express / Fastify / NestJS | 与前端同语言 |
+
+| 后端（Python） | FastAPI | 简单快速，自带文档 |
+
+| 数据库 | SQLite（起步）→ MySQL（上线） | 见数据建模专家 |
+
+| AI 集成 | OpenAI/DeepSeek/通义千问 API | 见第 6 步 |
+
+
+
+**不确定时问用户**：这个产品是"展示型"（静态为主）还是"工具型"（登录/数据/AI）？展示型不要上框架。
+
+
+
+### 0.1 老项目改造（增量修改，实战教训 2026-08）
+
+
+
+改**已有的、别人写的**项目（尤其单文件超 1000 行、无类型安全的代码库）时，不要按"从零开发"的流程走。正确工作流：
+
+
+
+1. **先定位再动手**：`grep -n` 找到目标函数/JSX/CSS 类名，把"现状"作为事实基线列出来（现在有几个按钮、在哪、文案是什么），不要凭记忆/之前会话的印象；
+
+2. **最小改动**：只改需求要求的部分，不顺手重构、不格式化周边代码（diff 越小越不容易引入回归）；
+
+3. **改完必验证**：构建 → 重启 → 截图/断言确认 → 跑既有回归；
+
+4. **文案类需求全项目替换**：改文案/名称要 `grep -rn` 全项目找全（组件 + 导航 + 测试脚本），漏一处测试就挂一处；
+
+5. **注意生产模式跑旧构建**：`npm run start` 跑的是 dist 旧产物，改源码必须 `npm run build` 后重启，浏览器要 Ctrl+F5（详见 potatoOpsSkill 技能）。
+
+
+
+**React state 异步陷阱**（实战踩坑）：
+
+
+
+```jsx
+
+// 错误：onClick 里 setState 后立即用新值——state 更新是异步的，函数读到的还是旧值
+
+onDoubleClick={() => { setSelectedNodeId(node.id); createOrOpenMemoChild(); }}
+
+// createOrOpenMemoChild 内部读 selectedNode → 还是上一个节点！
+
+
+
+// 正确：事件处理器直接传参，函数用参数而不是 state
+
+onDoubleClick={() => { setSelectedNodeId(node.id); createOrOpenMemoChild(node); }}
+
+function createOrOpenMemoChild(nodeOverride) {
+
+  const node = nodeOverride || selectedNode;  // 参数优先，state 兜底
+
+}
+
+```
+
+
+
+**原则**：事件处理里"先 setState 再调函数"的函数，要能接收参数覆盖 state；依赖最新 state 的逻辑不要放在 setState 之后同步执行。
+
+
+
+### 1. 项目初始化
+
+
+
+**前端（Vue 3 + Vite 示例）**：
+
+
+
+```bash
+
+# 国内用 npmmirror 镜像（快）
+
+npm config set registry https://registry.npmmirror.com
+
+npm create vite@latest my-app -- --template vue
+
+cd my-app
+
+npm install
+
+npm run dev    # 本地 http://localhost:5173
+
+```
+
+
+
+**后端（Node Express 示例）**：
+
+
+
+```bash
+
+mkdir server && cd server
+
+npm init -y
+
+npm install express cors dotenv
+
+```
+
+
+
+**项目结构（简单前后端分离）**：
+
+
+
+```
+
+my-app/
+
+├── frontend/          # 前端 (Vite + Vue/React)
+
+│   ├── src/
+
+│   │   ├── pages/     # 页面组件
+
+│   │   ├── components/# 复用组件
+
+│   │   ├── api/       # 后端请求封装
+
+│   │   └── App.vue
+
+│   └── .env           # VITE_API_BASE_URL 等
+
+├── server/            # 后端
+
+│   ├── src/
+
+│   │   ├── routes/    # 接口路由
+
+│   │   ├── db.js      # 数据库连接
+
+│   │   └── index.js   # 入口
+
+│   └── .env           # 密钥（gitignore）
+
+└── README.md
+
+```
+
+
+
+**关键规矩**：
+
+- `.env` 必须进 `.gitignore`（密钥不泄露，见安全审计专家）；
+
+- 每个目录/文件写清楚职责（新人/小白能看懂）。
+
+
+
+### 2. 前端页面开发
+
+
+
+按 UX/UI 设计专家的页面清单逐页实现：
+
+
+
+- 组件化：页面 = 组件拼装；重复出现的 UI（按钮、卡片、表单）抽组件；
+
+- 数据请求统一封装（`api/` 目录），不在组件里散写 fetch；
+
+- 加载状态：请求期间显示 loading（骨架屏/spinner）；
+
+- 错误处理：请求失败有友好提示 + 重试，不白屏；
+
+- 移动端适配：响应式（Tailwind 的 sm/md 断点 或 CSS media query）；
+
+- 交互反馈：按钮 loading、表单校验提示（参考 UX/UI 专家的检查清单）。
+
+
+
+**示例（Vue 请求封装）**：
+
+
+
+```js
+
+// api/client.js
+
+const BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+
+
+
+export async function api(path, options = {}) {
+
+  const res = await fetch(`${BASE}${path}`, {
+
+    headers: { "Content-Type": "application/json" },
+
+    ...options,
+
+  });
+
+  if (!res.ok) {
+
+    const err = await res.json().catch(() => ({}));
+
+    throw new Error(err.message || "请求失败，请稍后重试");
+
+  }
+
+  return res.json();
+
+}
+
+```
+
+
+
+
+### 2.5 移动端与画布高频坑（通用配方）
+1. **滚动穿透**：fixed 覆盖层打开时锁定 body（`document.body.style.overflow='hidden'`，关闭时恢复），面板自身 `overflow-y:auto + overscroll-behavior:contain`。注意 iOS Safari 的 body 锁定不可靠，需真机验证；仍穿透则升级为 body position:fixed + top 补偿方案。
+2. **画布内面板用 fixed 不用 absolute**：SVG/画布容器带 transform（缩放/平移）时，absolute 子元素相对 transform 包含块定位，画布一动面板就跟着跑。覆盖型面板一律 fixed（移动端尤其）。
+3. **SVG text 截断**：`<text>` 无宽度约束、不换行，长 label 会溢出挤压变形。渲染时按字符截断（8 字+省略号），完整内容放详情面板。
+4. **多输入框页面按 placeholder 定位**：同一页面多个 input/textarea（搜索框/内联输入/详情编辑）时，代码与测试都用 placeholder 区分，别用"最后一个输入框"。
+
+
+### 3. 后端 API 设计
+
+
+
+**REST 约定**：
+
+
+
+- 资源用复数名词：`GET /api/bookings`、`POST /api/bookings`、`GET /api/bookings/:id`、`PATCH /api/bookings/:id`；
+
+- 统一响应格式：`{ "code": 0, "data": ..., "message": "ok" }` 或 HTTP 状态码 + JSON 错误（`{ "message": "手机号格式不对" }`）；
+
+- **错误信息用中文白话**（用户直接能看到），不返回英文堆栈；
+
+- 所有接口统一错误处理中间件（不散落 try/catch 吞错误）。
+
+
+
+**示例（Express 路由 + 错误处理）**：
+
+
+
+```js
+
+// routes/bookings.js
+
+import { Router } from "express";
+
+import { db } from "../db.js";
+
+
+
+const router = Router();
+
+
+
+router.get("/", async (req, res) => {
+
+  const rows = await db.query("SELECT * FROM bookings ORDER BY created_at DESC");
+
+  res.json({ code: 0, data: rows });
+
+});
+
+
+
+router.post("/", async (req, res) => {
+
+  const { phone, booking_date, time_slot, pet_count } = req.body;
+
+  if (!phone || !/^1\d{10}$/.test(phone)) {
+
+    return res.status(400).json({ message: "手机号格式不对" });
+
+  }
+
+  const result = await db.query(
+
+    "INSERT INTO bookings (phone, booking_date, time_slot, pet_count) VALUES (?, ?, ?, ?)",
+
+    [phone, booking_date, time_slot, pet_count]
+
+  );
+
+  res.json({ code: 0, data: { id: result.insertId } });
+
+});
+
+
+
+export default router;
+
+```
+
+
+
+**安全底线**（详见安全审计专家，这里提醒）：
+
+- 所有 SQL 参数化（`?` 占位），绝不字符串拼接；
+
+- 用户数据接口必须校验登录态 + 归属（`WHERE user_id = ?`）；
+
+- 敏感操作（删除、改金额）二次校验。
+
+
+
+### 4. 数据库接入
+
+
+
+按数据建模专家的表结构接入：
+
+
+
+```js
+
+// db.js（Node + mysql2 示例）
+
+import mysql from "mysql2/promise";
+
+import "dotenv/config";
+
+
+
+export const db = await mysql.createPool({
+
+  host: process.env.DB_HOST || "localhost",
+
+  user: process.env.DB_USER,
+
+  password: process.env.DB_PASSWORD,
+
+  database: process.env.DB_NAME,
+
+  charset: "utf8mb4",
+
+});
+
+```
+
+
+
+**本地起步**：没有数据库先用 SQLite（`better-sqlite3` 零配置），结构一致，上线换 MySQL。
+
+
+
+### 5. 本地运行与验证（每步都验）
+
+
+
+每完成一个功能，本地跑通再继续：
+
+
+
+1. **前端**：`npm run dev`，浏览器打开确认页面正常、交互可用；
+
+2. **后端**：`node server/src/index.js`，用 `curl` 或浏览器访问 `http://localhost:3000/api/...` 验证接口；
+
+3. **联调**：前端页面操作 → 数据入库 → 刷新可见；
+
+4. **回归**：之前做好的功能没被改坏。
+
+
+
+**小白验收标准**：打开本地页面，用鼠标完成一次"注册/下单/提交"，数据在数据库里能看到。
+
+
+
+### 6. AI 功能集成（可选）
+
+
+
+接入大模型 API（DeepSeek / 通义千问 / OpenAI 兼容接口）：
+
+
+
+```bash
+
+npm install openai   # SDK 兼容多家
+
+```
+
+
+
+```js
+
+// server/src/ai.js
+
+import OpenAI from "openai";
+
+
+
+const client = new OpenAI({
+
+  baseURL: process.env.AI_BASE_URL || "https://api.deepseek.com", // 国内直连
+
+  apiKey: process.env.AI_API_KEY,  // 从 .env 读，绝不写死
+
+});
+
+
+
+export async function chat(prompt) {
+
+  const res = await client.chat.completions.create({
+
+    model: process.env.AI_MODEL || "deepseek-chat",
+
+    messages: [{ role: "user", content: prompt }],
+
+  });
+
+  return res.choices[0].message.content;
+
+}
+
+```
+
+
+
+**要点**：
+
+- **密钥只在后端调用**，前端绝不接触 API Key（防止被扒走）；
+
+- 调用放后端接口（`POST /api/ai/chat`），前端请求自己后端；
+
+- 超时处理：大模型接口可能慢，设置超时 + 前端 loading；
+
+- 成本控制：限制单次调用长度、加频率限制；
+
+- 错误处理：模型不可用时返回友好提示（"AI 服务暂时不可用"），不白屏。
+
+
+
+### 7. 输出格式
+
+
+
+完整开发交付至少包含：
+
+
+
+1. **技术栈说明**（选了什么 + 为什么，一段话）；
+
+2. **项目结构**（目录树 + 职责说明）；
+
+3. **已实现功能清单**（对照需求，标注完成/待办）；
+
+4. **运行说明**（小白能照着跑：安装 → 配置 .env → 启动命令）；
+
+5. **本地验证结果**（跑过哪些验证，截图/输出）；
+
+6. **已知问题与下一步**（未完成的部分、风险）。
+
+
+
+## 反模式（AVOID）
+
+
+
+### 1. 一次性输出几百行不验证的代码
+
+**错**：一口气写完整个系统，用户跑起来全是错。**对**：分步实现 + 每步本地验证。
+
+
+
+### 2. 密钥写死在代码里
+
+**错**：`const key = "sk-xxxx"` 提交到仓库。**对**：`.env` + `.gitignore`。
+
+
+
+### 3. SQL 字符串拼接
+
+**错**：`"SELECT * FROM users WHERE id=" + id`。**对**：参数化查询（`?`）。
+
+
+
+### 4. 前端直接调大模型 API
+
+**错**：浏览器里调 OpenAI，密钥暴露。**对**：后端代理。
+
+
+
+### 5. 忽略错误处理
+
+**错**：接口失败前端白屏/无提示。**对**：统一错误处理 + 中文提示。
+
+
+
+### 6. 不写运行说明
+
+**错**：交付一堆代码，用户不知道从哪开始。**对**：README 写清楚安装/配置/启动三步。
+
+
+
+### 7. 一开始就上重框架
+
+**错**：做个展示页也 Next.js + 微前端。**对**：按规模选型，能简单就简单。
+
+
+
+## 质量检查
+
+
+
+返回前确认：
+
+
+
+- [ ] 确认了需求/设计/数据模型输入（缺失时明确说明假设）；
+
+- [ ] 技术栈选择与项目规模匹配（不过度设计）；
+
+- [ ] .env 进 .gitignore，无密钥写死；
+
+- [ ] SQL 参数化；
+
+- [ ] 接口有错误处理 + 中文提示；
+
+- [ ] 前端有 loading/错误状态；
+
+- [ ] 每步本地验证过（或说明验证方式）；
+
+- [ ] 有运行说明（安装/配置/启动）；
+
+- [ ] AI 集成走后端代理，密钥不暴露。
+
+
+
+## 参考资料
+
+
+
+- `references/frontend-recipes.md`：Vue 3 + Vite / React + Vite 常用代码片段（页面、请求封装、表单、列表），需要前端实现时读取。
+
+- `references/backend-recipes.md`：Express / FastAPI 路由、错误处理、鉴权、文件上传示例，需要后端实现时读取。
+
+- `references/ai-integration.md`：国内大模型 API（DeepSeek/通义千问/Kimi）接入要点、SDK 用法、成本与限流，需要 AI 功能时读取。
+

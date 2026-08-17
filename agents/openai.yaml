@@ -1,0 +1,6 @@
+interface:
+  display_name: "网页开发专家"
+  short_description: "从零搭建可运行的网页应用（前后端+AI集成）"
+  default_prompt: "使用 $potatoWebSkill 帮我开发网页应用，分步实现并本地验证。"
+policy:
+  allow_implicit_invocation: true
